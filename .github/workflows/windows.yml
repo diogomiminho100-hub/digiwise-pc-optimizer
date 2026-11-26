@@ -29,7 +29,7 @@ jobs:
           $errors = $null
           $null = [System.Management.Automation.Language.Parser]::ParseFile("$pwd\Tools.ps1", [ref]$tokens, [ref]$errors)
           if ($errors) { throw ($errors | Out-String) }
-          $diagnostic = '$task = "system"; $package = "";' + [Environment]::NewLine + [IO.File]::ReadAllText("$pwd\Tools.ps1")
+          $diagnostic = '$task = "system"; $value = "";' + [Environment]::NewLine + [IO.File]::ReadAllText("$pwd\Tools.ps1")
           $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($diagnostic))
           $result = powershell.exe -NoProfile -EncodedCommand $encoded | Out-String
           if ($LASTEXITCODE -ne 0 -or $result -notmatch 'CPU' -or $result -notmatch 'Windows') { throw $result }

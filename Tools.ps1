@@ -55,11 +55,27 @@ try {
                 Select-Object DeviceID, VolumeName, @{ N='Livre (GB)'; E={ [math]::Round($_.FreeSpace / 1GB, 1) }},
                     @{ N='Capacidade (GB)'; E={ [math]::Round($_.Size / 1GB, 1) }} | Format-Table -AutoSize
         }
-        'install'   { Invoke-WinGet -Arguments @('install', '--id', $package, '--exact', '--source', 'winget') }
+        'post-export' {
+            $name = 'Digiwise-Programas-' + (Get-Date -Format 'yyyyMMdd-HHmmss')
+            $directory = New-Item -ItemType Directory -Path (Join-Path ([Environment]::GetFolderPath('DesktopDirectory')) $name)
+            $destination = Join-Path $directory.FullName 'programas.json'
+            Invoke-WinGet -Arguments @('export', '--output', $destination, '--source', 'winget')
+            $destination
+        }
+        'post-import' {
+            $source = Join-Path $value 'programas.json'
+            if (-not (Test-Path -LiteralPath $source -PathType Leaf)) { throw 'A pasta selecionada não contém programas.json.' }
+            $manifest = Get-Content -LiteralPath $source -Raw | ConvertFrom-Json
+            if (-not $manifest.Sources -or @($manifest.Sources | Where-Object { $_.SourceDetails.Identifier -ne 'Microsoft.Winget.Source_8wekyb3d8bbwe' -or $_.SourceDetails.Argument.TrimEnd('/') -ne 'https://cdn.winget.microsoft.com/cache' }).Count) {
+                throw 'A lista tem de usar exclusivamente o catálogo oficial WinGet.'
+            }
+            Invoke-WinGet -Arguments @('import', '--import-file', $source, '--ignore-unavailable')
+        }
+        'install'   { Invoke-WinGet -Arguments @('install', '--id', $value, '--exact', '--source', 'winget') }
         'apps'      { Invoke-WinGet -Arguments @('list', '--source', 'winget') }
         'updates'   { Invoke-WinGet -Arguments @('upgrade', '--source', 'winget') }
-        'upgrade'   { Invoke-WinGet -Arguments @('upgrade', '--id', $package, '--exact', '--source', 'winget') }
-        'uninstall' { Invoke-WinGet -Arguments @('uninstall', '--id', $package, '--exact', '--source', 'winget') }
+        'upgrade'   { Invoke-WinGet -Arguments @('upgrade', '--id', $value, '--exact', '--source', 'winget') }
+        'uninstall' { Invoke-WinGet -Arguments @('uninstall', '--id', $value, '--exact', '--source', 'winget') }
         'temp' {
             $files = @(Get-TemporaryFiles)
             $bytes = ($files | Measure-Object -Property Length -Sum).Sum
@@ -127,6 +143,18 @@ try {
                 'SHA-256 · {0:N1} MB/s' -f ($iterations / $timer.Elapsed.TotalSeconds)
             } finally { $sha.Dispose() }
         }
+        'memory' {
+            $source = [byte[]]::new(128MB)
+            $target = [byte[]]::new($source.Length)
+            [Array]::Copy($source, $target, $source.Length)
+            $timer = [Diagnostics.Stopwatch]::StartNew()
+            $iterations = 0
+            do {
+                [Array]::Copy($source, $target, $source.Length)
+                $iterations++
+            } while ($timer.Elapsed.TotalSeconds -lt 3)
+            'Cópia em memória · {0:N2} GB/s' -f ($iterations * ($source.Length / 1GB) / $timer.Elapsed.TotalSeconds)
+        }
         'devices' {
             Get-PnpDevice -PresentOnly | Sort-Object Class, FriendlyName |
                 Select-Object Status, Class, FriendlyName | Format-Table -AutoSize | Out-String -Width 180
@@ -150,6 +178,7 @@ try {
             Export-WindowsDriver -Online -Destination $folder.FullName | Select-Object Driver, ProviderName, Version
             $folder.FullName
         }
+        'driver-import' { Invoke-SystemTool 'pnputil.exe' @('/add-driver', (Join-Path $value '*.inf'), '/subdirs', '/install') }
         default { throw 'Operação desconhecida.' }
     }
 } catch {
@@ -157,7 +186,7 @@ try {
     $exitCode = 1
 }
 
-if ($task -in 'win11', 'checkdisk', 'repair', 'restore', 'backup') {
+if ($task -in 'win11', 'checkdisk', 'repair', 'restore', 'backup', 'driver-import') {
     $null = Read-Host 'Prima Enter para voltar ao Digiwise PC Optimizer'
 }
 exit $exitCode

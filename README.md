@@ -7,15 +7,16 @@ A versão **0.1.0 Preview** destina-se a Windows 10 versão 22H2 ou posterior e 
 | Área | Funcionalidades |
 | --- | --- |
 | Visão geral | CPU, RAM, GPU, versão do Windows, espaço livre |
+| Pós-formatação | Exportação do catálogo do PC e reinstalação via WinGet |
 | Programas | Consulta, instalação, atualização e desinstalação de pacotes via WinGet |
-| Otimização | Análise e limpeza de ficheiros temporários do perfil, arranque, armazenamento, energia e efeitos visuais |
+| Otimização | Análise e limpeza de ficheiros temporários do perfil, arranque, armazenamento, mapa por pasta, duplicados, energia e efeitos visuais |
 | Hardware | Saúde dos discos, ferramenta nativa de otimização de unidades, drivers, relatório de bateria e verificação parcial dos requisitos do Windows 11 |
-| Diagnóstico | Teste de latência e HTTPS, benchmark SHA-256 e estado dos periféricos |
-| Recuperação | CHKDSK, DISM e SFC, pontos de restauro, exportação de drivers e definições nativas de recuperação |
+| Diagnóstico | Teste de latência e HTTPS, benchmark de CPU e cópia em memória, estado dos periféricos |
+| Recuperação | CHKDSK, DISM e SFC, pontos de restauro, exportação e reinstalação de drivers e definições nativas de recuperação |
 
 A limpeza considera ficheiros na raiz da pasta temporária do utilizador, com mais de sete dias. As alterações são solicitadas uma a uma. O Windows só pede elevação nas ferramentas que dela precisam. O WinGet depende do Instalador de Aplicações da Microsoft.
 
-A pré-visualização cobre as funções listadas. A comparação de duplicados, o benchmark de GPU e armazenamento, o teste de capacidade real de dispositivos USB, a reposição de alterações em lote e a configuração guiada pós-formatação estão por implementar.
+A pré-visualização cobre as funções listadas. O benchmark de GPU e armazenamento, o teste de capacidade real de dispositivos USB, a reposição de alterações em lote e o assistente completo de pós-formatação estão por implementar.
 
 ## Compilar
 

@@ -176,7 +176,7 @@ internal sealed class Optimizer : Form
         var query = search.Text.Trim();
         heading.Text = query.Length == 0 ? area : "Pesquisa";
         foreach (var button in menu.Controls.OfType<RoundedButton>())
-            button.Tone = Equals(button.Tag, area) && query.Length == 0 ? Border : PanelColor;
+            button.SetTone(Equals(button.Tag, area) && query.Length == 0 ? Border : PanelColor);
         cards.SuspendLayout();
         foreach (var old in cards.Controls.Cast<Control>().ToArray()) old.Dispose();
         if (area == "Sobre" && query.Length == 0)
@@ -214,7 +214,7 @@ internal sealed class Optimizer : Form
         {
             var button = new RoundedButton { Text = tool.Target is null ? "Executar" : "Abrir", Width = 108, Height = 37,
                 AccessibleName = $"{(tool.Target is null ? "Executar" : "Abrir")} {title}", Location = new Point(4, 21) };
-            button.Tone = Border;
+            button.SetTone(Border);
             button.Click += async (_, _) => await Run(tool);
             var holder = new Panel { Dock = DockStyle.Right, Width = 126 };
             holder.Controls.Add(button);
@@ -348,7 +348,11 @@ internal sealed class RoundedButton : Button
         Cursor = Cursors.Hand;
     }
 
-    internal Color Tone { get => tone; set { tone = value; Invalidate(); } }
+    internal void SetTone(Color color)
+    {
+        tone = color;
+        Invalidate();
+    }
 
     protected override void OnMouseEnter(EventArgs e) { base.OnMouseEnter(e); hover = true; Invalidate(); }
     protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); hover = false; Invalidate(); }
@@ -356,7 +360,7 @@ internal sealed class RoundedButton : Button
     {
         e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
         using var path = Shape(Rectangle.Inflate(ClientRectangle, -1, -1), 9);
-        using var brush = new SolidBrush(hover ? Color.FromArgb(75, 75, 75) : Tone);
+        using var brush = new SolidBrush(hover ? Color.FromArgb(75, 75, 75) : tone);
         e.Graphics.FillPath(brush, path);
         if (Focused)
         {

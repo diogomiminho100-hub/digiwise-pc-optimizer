@@ -20,6 +20,10 @@ A limpeza considera ficheiros na raiz da pasta temporária do utilizador, com ma
 
 A pré-visualização cobre as funções listadas. O benchmark de GPU e armazenamento, o teste de capacidade real de dispositivos USB, a reposição de alterações em lote e o assistente completo de pós-formatação estão por implementar.
 
+## Validação da edição pessoal Digi
+
+Em 26 de novembro de 2026, o teste em Windows Server 2025 no GitHub Actions confirmou a correspondência do SHA-256 do executável entregue e a abertura da janela Digi. A cópia está reservada a uso pessoal.
+
 ## Compilar
 
 Em Windows x64 com o SDK .NET 10 e o Inno Setup 6:

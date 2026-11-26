@@ -1,10 +1,10 @@
 # Digiwise PC Optimizer
 
-Aplicação de manutenção e diagnóstico para Windows, em português de Portugal, com interface a preto e cinzento e um ícone 3D em grafite e metal.
+Aplicação de manutenção e diagnóstico para Windows, em português de Portugal, com interface a preto e cinzento e um monograma em azul metálico.
 
 A janela inicial reúne o resumo do sistema e os atalhos de manutenção. As ferramentas estão organizadas por área e separador. A pesquisa global (Ctrl+F) encontra ferramentas de qualquer área. O painel de atividade abre quando uma operação é executada e pode ser recolhido.
 
-A versão **0.2.0 Preview** destina-se a Windows 10 versão 22H2 ou posterior e Windows 11 de 64 bits. Consulta [Releases](../../releases) para obter a versão disponível. A aplicação usa o .NET Framework 4.8 incluído nas versões do Windows suportadas. Os binários desta versão preliminar não têm assinatura Authenticode.
+A versão **0.2.1 Preview** destina-se a Windows 10 versão 22H2 ou posterior e Windows 11 de 64 bits. Consulta [Releases](../../releases) para obter a versão disponível. A aplicação usa o .NET Framework 4.8 incluído nas versões do Windows suportadas. Os binários desta versão preliminar não têm assinatura Authenticode.
 
 | Área | Funcionalidades |
 | --- | --- |

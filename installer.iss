@@ -1,7 +1,7 @@
 [Setup]
 AppId=Digiwise.PCOptimizer
 AppName=Digiwise PC Optimizer
-AppVersion=0.2.0
+AppVersion=0.2.1
 AppPublisher=Digiwise
 DefaultDirName={localappdata}\Programs\Digiwise PC Optimizer
 DefaultGroupName=Digiwise PC Optimizer

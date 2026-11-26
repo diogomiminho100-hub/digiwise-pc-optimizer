@@ -1,2 +1,29 @@
-# digiwise-pc-optimizer
-Digiwise PC Optimizer · Manutenção e diagnóstico para Windows.
+# Digiwise PC Optimizer
+
+Aplicação de manutenção e diagnóstico para Windows, em português de Portugal, com interface a preto e cinzento.
+
+A versão **0.1.0 Preview** destina-se a Windows 10 versão 22H2 ou posterior e Windows 11 de 64 bits. Consulta [Releases](../../releases) para obter a versão disponível. Os binários desta versão preliminar não têm assinatura Authenticode.
+
+| Área | Funcionalidades |
+| --- | --- |
+| Visão geral | CPU, RAM, GPU, versão do Windows, espaço livre |
+| Programas | Consulta, instalação, atualização e desinstalação de pacotes via WinGet |
+| Otimização | Análise e limpeza de ficheiros temporários do perfil, arranque, armazenamento, energia e efeitos visuais |
+| Hardware | Saúde dos discos, ferramenta nativa de otimização de unidades, drivers, relatório de bateria e verificação parcial dos requisitos do Windows 11 |
+| Diagnóstico | Teste de latência e HTTPS, benchmark SHA-256 e estado dos periféricos |
+| Recuperação | CHKDSK, DISM e SFC, pontos de restauro, exportação de drivers e definições nativas de recuperação |
+
+A limpeza considera ficheiros na raiz da pasta temporária do utilizador, com mais de sete dias. As alterações são solicitadas uma a uma. O Windows só pede elevação nas ferramentas que dela precisam. O WinGet depende do Instalador de Aplicações da Microsoft.
+
+A pré-visualização cobre as funções listadas. A comparação de duplicados, o benchmark de GPU e armazenamento, o teste de capacidade real de dispositivos USB, a reposição de alterações em lote e a configuração guiada pós-formatação estão por implementar.
+
+## Compilar
+
+Em Windows x64 com o SDK .NET 10 e o Inno Setup 6:
+
+```powershell
+dotnet publish Digiwise.csproj -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o publish
+iscc installer.iss
+```
+
+A compilação coloca o executável portátil em `publish` e o instalador em `dist`. O fluxo de integração contínua verifica a sintaxe PowerShell, executa um teste de arranque, instala o programa num ambiente de teste e publica os ficheiros da versão preliminar.

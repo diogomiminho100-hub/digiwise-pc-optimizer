@@ -1,0 +1,98 @@
+name: Compilar para Windows
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['README.md']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-x64
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-2025
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Verificar PowerShell e diagnóstico local
+        shell: powershell
+        run: |
+          $tokens = $null
+          $errors = $null
+          $null = [System.Management.Automation.Language.Parser]::ParseFile("$pwd\Tools.ps1", [ref]$tokens, [ref]$errors)
+          if ($errors) { throw ($errors | Out-String) }
+          $diagnostic = '$task = "system"; $package = "";' + [Environment]::NewLine + [IO.File]::ReadAllText("$pwd\Tools.ps1")
+          $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($diagnostic))
+          $result = powershell.exe -NoProfile -EncodedCommand $encoded | Out-String
+          if ($LASTEXITCODE -ne 0 -or $result -notmatch 'CPU' -or $result -notmatch 'Windows') { throw $result }
+      - name: Compilar aplicação portátil
+        shell: pwsh
+        run: |
+          dotnet publish Digiwise.csproj -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o publish
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $app = Start-Process (Resolve-Path publish/Digiwise-PC-Optimizer.exe) -ArgumentList '--smoke-test' -PassThru -Wait
+          if ($app.ExitCode -ne 0) { throw "Teste do executável falhou: $($app.ExitCode)" }
+      - name: Gerar e testar o instalador
+        shell: pwsh
+        run: |
+          $compiler = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'
+          if (-not (Test-Path $compiler)) {
+            choco install innosetup --version=6.4.3 --yes --no-progress
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+          & $compiler installer.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $setup = Resolve-Path 'dist/Digiwise-PC-Optimizer-Setup-x64.exe'
+          $installPath = Join-Path $env:RUNNER_TEMP 'Digiwise-install-test'
+          $installed = Start-Process $setup -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP- /DIR=`"$installPath`"" -PassThru -Wait
+          if ($installed.ExitCode -ne 0) { throw "Instalador falhou: $($installed.ExitCode)" }
+          $test = Start-Process (Join-Path $installPath 'Digiwise-PC-Optimizer.exe') -ArgumentList '--smoke-test' -Wait -PassThru
+          if ($test.ExitCode -ne 0) { throw "Aplicação instalada falhou: $($test.ExitCode)" }
+          $ui = Start-Process (Join-Path $installPath 'Digiwise-PC-Optimizer.exe') -PassThru
+          try {
+            $deadline = (Get-Date).AddSeconds(15)
+            do {
+              Start-Sleep -Milliseconds 250
+              $ui.Refresh()
+            } until ($ui.HasExited -or $ui.MainWindowHandle -ne 0 -or (Get-Date) -ge $deadline)
+            if ($ui.HasExited -or $ui.MainWindowHandle -eq 0) { throw 'A janela principal não abriu.' }
+          } finally {
+            if (-not $ui.HasExited) { Stop-Process -Id $ui.Id }
+          }
+          Copy-Item publish/Digiwise-PC-Optimizer.exe dist/Digiwise-PC-Optimizer-Portable-x64.exe
+          Get-ChildItem dist -Filter '*.exe' | Sort-Object Name | ForEach-Object {
+            '{0}  {1}' -f (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant(), $_.Name
+          } | Set-Content dist/SHA256SUMS.txt -Encoding utf8
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Digiwise-PC-Optimizer-Windows-x64
+          path: dist/*
+          if-no-files-found: error
+  release:
+    if: github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Digiwise-PC-Optimizer-Windows-x64
+          path: dist
+      - name: Publicar a compilação preliminar
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          tag=v0.1.0-preview.${GITHUB_RUN_NUMBER}
+          gh release create "$tag" dist/* --target "$GITHUB_SHA" --prerelease \
+            --title "Digiwise PC Optimizer 0.1.0 Preview · compilação ${GITHUB_RUN_NUMBER}" \
+            --notes "Windows x64. Inclui instalador, edição portátil e SHA-256. Binários sem assinatura Authenticode."

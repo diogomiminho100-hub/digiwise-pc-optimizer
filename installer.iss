@@ -23,6 +23,7 @@ Name: "portuguese"; MessagesFile: "compiler:Languages\Portuguese.isl"
 
 [Files]
 Source: "publish\Digiwise-PC-Optimizer.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "publish\Digiwise-PC-Optimizer.exe.config"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
 
 [Icons]
 Name: "{autoprograms}\Digiwise PC Optimizer"; Filename: "{app}\Digiwise-PC-Optimizer.exe"

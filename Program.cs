@@ -1,3 +1,5 @@
+using System.Drawing;
+using System.Windows.Forms;
 using System.Diagnostics;
 using System.Drawing.Drawing2D;
 using System.Reflection;
@@ -16,7 +18,8 @@ internal static class Program
             Environment.ExitCode = script is null || ToolCatalog.All.Select(t => t.Id).Distinct().Count() != ToolCatalog.All.Length ? 1 : 0;
             return;
         }
-        ApplicationConfiguration.Initialize();
+        Application.EnableVisualStyles();
+        Application.SetCompatibleTextRenderingDefault(false);
         Application.Run(new Optimizer());
     }
 }
@@ -129,7 +132,8 @@ internal sealed class Optimizer : Form
         heading.Dock = DockStyle.Fill;
         heading.Font = new Font("Segoe UI", 24F, FontStyle.Bold);
         main.Controls.Add(heading, 0, 0);
-        search.PlaceholderText = "Pesquisar ferramentas";
+        search.Text = "";
+        search.HandleCreated += (_, _) => SetCueBanner(search.Handle, 0x1501, new IntPtr(1), "Pesquisar ferramentas");
         search.AccessibleName = "Pesquisar ferramentas";
         search.BackColor = PanelColor;
         search.ForeColor = Color.WhiteSmoke;
@@ -170,6 +174,9 @@ internal sealed class Optimizer : Form
         KeyPreview = true;
         KeyDown += (_, e) => { if (e.Control && e.KeyCode == Keys.F) { search.Focus(); e.SuppressKeyPress = true; } };
     }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll", EntryPoint = "SendMessageW", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+    private static extern IntPtr SetCueBanner(IntPtr handle, uint message, IntPtr flags, string text);
 
     private void Redraw()
     {
@@ -269,15 +276,13 @@ internal sealed class Optimizer : Form
             if (command.Length > 31500) throw new InvalidOperationException("O caminho selecionado é demasiado longo para esta operação.");
             var ps = Path.Combine(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe");
             var info = new ProcessStartInfo(ps) { UseShellExecute = tool.Admin, CreateNoWindow = !tool.Admin };
-            info.ArgumentList.Add("-NoProfile");
-            info.ArgumentList.Add("-EncodedCommand");
-            info.ArgumentList.Add(command);
+            info.Arguments = "-NoProfile -EncodedCommand " + command;
             if (tool.Admin)
             {
                 info.Verb = "runas";
                 output.Text = "O resultado é apresentado na janela de administração do Windows.";
                 using var process = Process.Start(info) ?? throw new InvalidOperationException("Não foi possível iniciar o comando.");
-                await process.WaitForExitAsync();
+                await Task.Run(process.WaitForExit);
                 status.Text = process.ExitCode == 0 ? "Operação concluída" : $"Falha · código {process.ExitCode}";
             }
             else
@@ -289,7 +294,7 @@ internal sealed class Optimizer : Form
                 using var process = Process.Start(info) ?? throw new InvalidOperationException("Não foi possível iniciar o comando.");
                 var stdout = process.StandardOutput.ReadToEndAsync();
                 var stderr = process.StandardError.ReadToEndAsync();
-                await process.WaitForExitAsync();
+                await Task.Run(process.WaitForExit);
                 output.Text = (await stdout + Environment.NewLine + await stderr).Trim();
                 status.Text = process.ExitCode == 0 ? "Operação concluída" : $"Falha · código {process.ExitCode}";
             }
@@ -313,7 +318,6 @@ internal sealed class Optimizer : Form
         using var folder = new FolderBrowserDialog
         {
             Description = tool.Name,
-            UseDescriptionForTitle = true,
             ShowNewFolderButton = false
         };
         return folder.ShowDialog(this) == DialogResult.OK ? folder.SelectedPath : null;

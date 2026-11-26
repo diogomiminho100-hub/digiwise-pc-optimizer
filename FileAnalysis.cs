@@ -15,8 +15,10 @@ internal static class FileAnalysis
         var sizes = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
         var pending = new Stack<string>();
         pending.Push(root);
-        while (pending.TryPop(out var folder))
+        var rootPrefix = root.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar;
+        while (pending.Count > 0)
         {
+            var folder = pending.Pop();
             try
             {
                 foreach (var entry in new DirectoryInfo(folder).EnumerateFileSystemInfos())
@@ -36,10 +38,11 @@ internal static class FileAnalysis
                             if (length > 0) files.Add(file);
                             continue;
                         }
-                        var relative = Path.GetRelativePath(root, file.FullName);
+                        var relative = file.FullName.Substring(rootPrefix.Length);
                         var slash = relative.IndexOf(Path.DirectorySeparatorChar);
-                        var group = slash < 0 ? "Ficheiros na raiz" : relative[..slash] + Path.DirectorySeparatorChar;
-                        sizes[group] = sizes.GetValueOrDefault(group) + length;
+                        var group = slash < 0 ? "Ficheiros na raiz" : relative.Substring(0, slash) + Path.DirectorySeparatorChar;
+                        sizes.TryGetValue(group, out var previous);
+                        sizes[group] = previous + length;
                     }
                     catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { ignored++; }
                 }
@@ -51,6 +54,7 @@ internal static class FileAnalysis
         if (duplicates)
         {
             var groups = 0;
+            using var hasher = SHA256.Create();
             foreach (var sameSize in files.GroupBy(f => f.Length).Where(g => g.Count() > 1))
             {
                 var hashes = new Dictionary<string, List<string>>(StringComparer.Ordinal);
@@ -60,7 +64,7 @@ internal static class FileAnalysis
                     {
                         using var stream = new FileStream(file.FullName, FileMode.Open, FileAccess.Read, FileShare.Read);
                         if (stream.Length != sameSize.Key) { ignored++; continue; }
-                        var hash = Convert.ToHexString(SHA256.HashData(stream));
+                        var hash = BitConverter.ToString(hasher.ComputeHash(stream));
                         if (!hashes.TryGetValue(hash, out var paths)) hashes[hash] = paths = [];
                         paths.Add(file.FullName);
                     }
@@ -77,8 +81,8 @@ internal static class FileAnalysis
         }
         else
         {
-            foreach (var (name, length) in sizes.OrderByDescending(pair => pair.Value))
-                output.AppendLine($"{length / 1048576d,14:N2} MB   {name}");
+            foreach (var pair in sizes.OrderByDescending(pair => pair.Value))
+                output.AppendLine($"{pair.Value / 1048576d,14:N2} MB   {pair.Key}");
             output.AppendLine($"Total: {sizes.Values.Sum() / 1048576d:N2} MB");
         }
         if (ignored > 0) output.AppendLine($"Entradas que não puderam ser lidas: {ignored}");

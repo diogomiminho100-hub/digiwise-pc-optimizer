@@ -2,7 +2,7 @@
 
 Aplicação de manutenção e diagnóstico para Windows, em português de Portugal, com interface a preto e cinzento.
 
-A versão **0.1.0 Preview** destina-se a Windows 10 versão 22H2 ou posterior e Windows 11 de 64 bits. Consulta [Releases](../../releases) para obter a versão disponível. Os binários desta versão preliminar não têm assinatura Authenticode.
+A versão **0.1.0 Preview** destina-se a Windows 10 versão 22H2 ou posterior e Windows 11 de 64 bits. Consulta [Releases](../../releases) para obter a versão disponível. A aplicação usa o .NET Framework 4.8 incluído nas versões do Windows suportadas. Os binários desta versão preliminar não têm assinatura Authenticode.
 
 | Área | Funcionalidades |
 | --- | --- |
@@ -23,7 +23,7 @@ A pré-visualização cobre as funções listadas. O benchmark de GPU e armazena
 Em Windows x64 com o SDK .NET 10 e o Inno Setup 6:
 
 ```powershell
-dotnet publish Digiwise.csproj -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o publish
+dotnet publish Digiwise.csproj -c Release -o publish
 iscc installer.iss
 ```
 

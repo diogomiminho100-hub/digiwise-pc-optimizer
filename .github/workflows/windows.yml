@@ -36,7 +36,7 @@ jobs:
       - name: Compilar aplicação portátil
         shell: pwsh
         run: |
-          dotnet publish Digiwise.csproj -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o publish
+          dotnet publish Digiwise.csproj -c Release -o publish
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $app = Start-Process (Resolve-Path publish/Digiwise-PC-Optimizer.exe) -ArgumentList '--smoke-test' -PassThru -Wait
           if ($app.ExitCode -ne 0) { throw "Teste do executável falhou: $($app.ExitCode)" }

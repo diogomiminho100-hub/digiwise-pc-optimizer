@@ -11,12 +11,13 @@
     <AssemblyName>Digiwise-PC-Optimizer</AssemblyName>
     <Product>Digiwise PC Optimizer</Product>
     <Company>Digiwise</Company>
-    <Version>0.1.0</Version>
+    <Version>0.2.0</Version>
     <ApplicationIcon>app.ico</ApplicationIcon>
   </PropertyGroup>
   <ItemGroup>
     <Reference Include="System.Drawing" />
     <Reference Include="System.Windows.Forms" />
+    <EmbeddedResource Include="icon.png" LogicalName="brand.png" />
     <EmbeddedResource Include="Tools.ps1" LogicalName="Tools.ps1" />
   </ItemGroup>
 </Project>

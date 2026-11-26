@@ -1,7 +1,6 @@
 using System.Drawing;
 using System.Windows.Forms;
 using System.Diagnostics;
-using System.Drawing.Drawing2D;
 using System.Reflection;
 using System.Text;
 
@@ -12,14 +11,15 @@ internal static class Program
     [STAThread]
     private static void Main(string[] args)
     {
+        Application.EnableVisualStyles();
+        Application.SetCompatibleTextRenderingDefault(false);
         if (args.Contains("--smoke-test"))
         {
             using var script = Assembly.GetExecutingAssembly().GetManifestResourceStream("Tools.ps1");
-            Environment.ExitCode = script is null || ToolCatalog.All.Select(t => t.Id).Distinct().Count() != ToolCatalog.All.Length ? 1 : 0;
+            using var window = new Optimizer();
+            Environment.ExitCode = script is null || !window.VerifyNavigation() ? 1 : 0;
             return;
         }
-        Application.EnableVisualStyles();
-        Application.SetCompatibleTextRenderingDefault(false);
         Application.Run(new Optimizer());
     }
 }
@@ -70,171 +70,8 @@ internal static class ToolCatalog
     ];
 }
 
-internal sealed class Optimizer : Form
+internal sealed partial class Optimizer : Form
 {
-    private static readonly Color Background = Color.FromArgb(18, 18, 18);
-    private static readonly Color PanelColor = Color.FromArgb(31, 31, 31);
-    private static readonly Color Border = Color.FromArgb(57, 57, 57);
-    private static readonly Color Muted = Color.FromArgb(181, 181, 181);
-    private readonly FlowLayoutPanel menu = new();
-    private readonly FlowLayoutPanel cards = new();
-    private readonly TextBox search = new();
-    private readonly TextBox output = new();
-    private readonly Label heading = new();
-    private readonly Label status = new();
-    private string area = "Visão geral";
-    private bool busy;
-
-    public Optimizer()
-    {
-        Text = "Digiwise PC Optimizer";
-        Icon = System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath);
-        Size = new Size(1100, 760);
-        MinimumSize = new Size(760, 520);
-        StartPosition = FormStartPosition.CenterScreen;
-        BackColor = Background;
-        ForeColor = Color.WhiteSmoke;
-        Font = new Font("Segoe UI", 10F);
-        AutoScaleMode = AutoScaleMode.Dpi;
-        FormClosing += (_, e) =>
-        {
-            if (!busy) return;
-            e.Cancel = true;
-            MessageBox.Show(this, "Aguarda pela conclusão da operação em curso.", Text);
-        };
-
-        var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, Margin = Padding.Empty };
-        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 212));
-        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        Controls.Add(layout);
-
-        menu.Dock = DockStyle.Fill;
-        menu.BackColor = Color.FromArgb(23, 23, 23);
-        menu.FlowDirection = FlowDirection.TopDown;
-        menu.WrapContents = false;
-        menu.Padding = new Padding(14, 22, 14, 12);
-        menu.AutoScroll = true;
-        layout.Controls.Add(menu, 0, 0);
-        menu.Controls.Add(new Label { Text = "DIGIWISE", Font = new Font("Segoe UI", 18, FontStyle.Bold),
-            AutoSize = false, Size = new Size(180, 34), Margin = new Padding(10, 0, 0, 0) });
-        menu.Controls.Add(new Label { Text = "PC OPTIMIZER", ForeColor = Muted, AutoSize = false,
-            Size = new Size(170, 38), Margin = new Padding(11, 0, 0, 8) });
-
-        var main = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 5, Padding = new Padding(24, 20, 24, 16) };
-        main.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        main.RowStyles.Add(new RowStyle(SizeType.Absolute, 51));
-        main.RowStyles.Add(new RowStyle(SizeType.Absolute, 39));
-        main.RowStyles.Add(new RowStyle(SizeType.Percent, 65));
-        main.RowStyles.Add(new RowStyle(SizeType.Absolute, 33));
-        main.RowStyles.Add(new RowStyle(SizeType.Percent, 35));
-        layout.Controls.Add(main, 1, 0);
-
-        heading.Dock = DockStyle.Fill;
-        heading.Font = new Font("Segoe UI", 24F, FontStyle.Bold);
-        main.Controls.Add(heading, 0, 0);
-        search.Text = "";
-        search.HandleCreated += (_, _) => SetCueBanner(search.Handle, 0x1501, new IntPtr(1), "Pesquisar ferramentas");
-        search.AccessibleName = "Pesquisar ferramentas";
-        search.BackColor = PanelColor;
-        search.ForeColor = Color.WhiteSmoke;
-        search.Dock = DockStyle.Fill;
-        search.TextChanged += (_, _) => Redraw();
-        main.Controls.Add(search, 0, 1);
-
-        cards.Dock = DockStyle.Fill;
-        cards.FlowDirection = FlowDirection.TopDown;
-        cards.WrapContents = false;
-        cards.AutoScroll = true;
-        cards.ClientSizeChanged += (_, _) => FitCards();
-        main.Controls.Add(cards, 0, 2);
-        status.Text = "Atividade";
-        status.ForeColor = Muted;
-        status.Dock = DockStyle.Fill;
-        status.TextAlign = ContentAlignment.BottomLeft;
-        main.Controls.Add(status, 0, 3);
-        output.Dock = DockStyle.Fill;
-        output.Multiline = true;
-        output.ReadOnly = true;
-        output.ScrollBars = ScrollBars.Both;
-        output.WordWrap = false;
-        output.BackColor = PanelColor;
-        output.ForeColor = Color.WhiteSmoke;
-        output.AccessibleName = "Resultados da operação";
-        output.Font = new Font("Consolas", 10);
-        main.Controls.Add(output, 0, 4);
-
-        foreach (var item in ToolCatalog.All.Select(t => t.Area).Distinct().Append("Sobre"))
-        {
-            var button = new RoundedButton { Text = item, Width = 177, Height = 42, TextAlign = ContentAlignment.MiddleLeft,
-                Padding = new Padding(9, 0, 0, 0), Tag = item };
-            button.Click += (_, _) => { area = item; search.Clear(); Redraw(); };
-            menu.Controls.Add(button);
-        }
-        Redraw();
-        KeyPreview = true;
-        KeyDown += (_, e) => { if (e.Control && e.KeyCode == Keys.F) { search.Focus(); e.SuppressKeyPress = true; } };
-    }
-
-    [System.Runtime.InteropServices.DllImport("user32.dll", EntryPoint = "SendMessageW", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
-    private static extern IntPtr SetCueBanner(IntPtr handle, uint message, IntPtr flags, string text);
-
-    private void Redraw()
-    {
-        var query = search.Text.Trim();
-        heading.Text = query.Length == 0 ? area : "Pesquisa";
-        foreach (var button in menu.Controls.OfType<RoundedButton>())
-            button.SetTone(Equals(button.Tag, area) && query.Length == 0 ? Border : PanelColor);
-        cards.SuspendLayout();
-        foreach (var old in cards.Controls.Cast<Control>().ToArray()) old.Dispose();
-        if (area == "Sobre" && query.Length == 0)
-            AddCard("Digiwise PC Optimizer", "Versão 0.1.0 · Windows x64 · Desenvolvido para a Digiwise.", null);
-        else
-        {
-            var items = ToolCatalog.All.Where(t => query.Length == 0 ? t.Area == area :
-                System.Globalization.CultureInfo.CurrentCulture.CompareInfo.IndexOf(
-                    $"{t.Name} {t.Description} {t.Area}", query,
-                    System.Globalization.CompareOptions.IgnoreCase | System.Globalization.CompareOptions.IgnoreNonSpace) >= 0);
-            foreach (var tool in items) AddCard(tool.Name, tool.Description, tool);
-            if (cards.Controls.Count == 0) AddCard("Sem resultados", "Experimenta outro termo de pesquisa.", null);
-        }
-        FitCards();
-        cards.ResumeLayout();
-    }
-
-    private void AddCard(string title, string description, Tool? tool)
-    {
-        var card = new Panel { Height = 80, BackColor = PanelColor, Margin = new Padding(0, 0, 6, 8) };
-        card.SizeChanged += (_, _) =>
-        {
-            using var path = RoundedButton.Shape(card.ClientRectangle, 12);
-            var previous = card.Region;
-            card.Region = new Region(path);
-            previous?.Dispose();
-        };
-        var label = new Label { Text = title, Font = new Font("Segoe UI", 12F, FontStyle.Bold), Dock = DockStyle.Top, Height = 27 };
-        var detail = new Label { Text = description, ForeColor = Muted, Dock = DockStyle.Fill };
-        var contents = new Panel { Dock = DockStyle.Fill, Padding = new Padding(14, 10, 12, 6) };
-        contents.Controls.Add(detail);
-        contents.Controls.Add(label);
-        card.Controls.Add(contents);
-        if (tool is not null)
-        {
-            var button = new RoundedButton { Text = tool.Target is null ? "Executar" : "Abrir", Width = 108, Height = 37,
-                AccessibleName = $"{(tool.Target is null ? "Executar" : "Abrir")} {title}", Location = new Point(4, 21) };
-            button.SetTone(Border);
-            button.Click += async (_, _) => await Run(tool);
-            var holder = new Panel { Dock = DockStyle.Right, Width = 126 };
-            holder.Controls.Add(button);
-            card.Controls.Add(holder);
-        }
-        cards.Controls.Add(card);
-    }
-
-    private void FitCards()
-    {
-        foreach (Control card in cards.Controls) card.Width = Math.Max(240, cards.ClientSize.Width - 23);
-    }
-
     private async Task Run(Tool tool)
     {
         if (busy) return;
@@ -260,6 +97,7 @@ internal sealed class Optimizer : Form
                 MessageBoxButtons.OKCancel, MessageBoxIcon.Question) != DialogResult.OK) return;
 
             busy = true;
+            SetActivity(true);
             status.Text = $"A executar · {tool.Name}";
             output.Clear();
             if (tool.Id is "map" or "duplicates")
@@ -300,7 +138,7 @@ internal sealed class Optimizer : Form
             }
         }
         catch (System.ComponentModel.Win32Exception ex) when (ex.NativeErrorCode == 1223) { status.Text = "Operação cancelada"; }
-        catch (Exception ex) { status.Text = "Falha"; output.Text = ex.Message; }
+        catch (Exception ex) { SetActivity(true); status.Text = "Falha"; output.Text = ex.Message; }
         finally { busy = false; }
     }
 
@@ -336,56 +174,5 @@ internal sealed class Optimizer : Form
         dialog.AcceptButton = ok;
         dialog.ActiveControl = value;
         return dialog.ShowDialog(this) == DialogResult.OK ? value.Text.Trim() : null;
-    }
-}
-
-internal sealed class RoundedButton : Button
-{
-    private Color tone = Color.FromArgb(31, 31, 31);
-    private bool hover;
-
-    public RoundedButton()
-    {
-        SetStyle(ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint, true);
-        FlatStyle = FlatStyle.Flat;
-        ForeColor = Color.WhiteSmoke;
-        Cursor = Cursors.Hand;
-    }
-
-    internal void SetTone(Color color)
-    {
-        tone = color;
-        Invalidate();
-    }
-
-    protected override void OnMouseEnter(EventArgs e) { base.OnMouseEnter(e); hover = true; Invalidate(); }
-    protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); hover = false; Invalidate(); }
-    protected override void OnPaint(PaintEventArgs e)
-    {
-        e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-        using var path = Shape(Rectangle.Inflate(ClientRectangle, -1, -1), 9);
-        using var brush = new SolidBrush(hover ? Color.FromArgb(75, 75, 75) : tone);
-        e.Graphics.FillPath(brush, path);
-        if (Focused)
-        {
-            using var pen = new Pen(Color.Silver);
-            e.Graphics.DrawPath(pen, path);
-        }
-        var label = Rectangle.Inflate(ClientRectangle, -12, 0);
-        var alignment = TextAlign == ContentAlignment.MiddleLeft ? TextFormatFlags.Left : TextFormatFlags.HorizontalCenter;
-        TextRenderer.DrawText(e.Graphics, Text, Font, label, ForeColor,
-            alignment | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
-    }
-
-    internal static GraphicsPath Shape(Rectangle bounds, int radius)
-    {
-        var path = new GraphicsPath();
-        int diameter = Math.Max(2, Math.Min(radius * 2, Math.Min(bounds.Width, bounds.Height)));
-        path.AddArc(bounds.Left, bounds.Top, diameter, diameter, 180, 90);
-        path.AddArc(bounds.Right - diameter, bounds.Top, diameter, diameter, 270, 90);
-        path.AddArc(bounds.Right - diameter, bounds.Bottom - diameter, diameter, diameter, 0, 90);
-        path.AddArc(bounds.Left, bounds.Bottom - diameter, diameter, diameter, 90, 90);
-        path.CloseFigure();
-        return path;
     }
 }
